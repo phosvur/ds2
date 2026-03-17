@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Distributed File Storage</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 800px; margin: 40px auto; padding: 0 20px; }
+    button { padding: 8px 16px; margin: 4px; cursor: pointer; }
+    input { padding: 8px; margin: 4px; }
+    #fileList { border: 1px solid #ccc; padding: 10px; min-height: 100px; margin-top: 10px; }
+    .file-item { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid #eee; }
+  </style>
+</head>
+<body>
+  <h1>Distributed File Storage</h1>
+
+  <!-- Create Folder -->
+  <h2>Create Folder</h2>
+  <input type="text" id="folderName" placeholder="Folder name" />
+  <button onclick="createFolder()">Create Folder</button>
+
+  <!-- Upload File -->
+  <h2>Upload File</h2>
+  <input type="text" id="uploadPath" placeholder="Folder path (e.g. Private folder)" />
+  <input type="file" id="fileInput" />
+  <button onclick="uploadFile()">Upload</button>
+
+  <!-- Sync -->
+  <h2>Sync</h2>
+  <button onclick="syncServers()">Sync All Servers</button>
+
+  <!-- File List -->
+  <h2>Files</h2>
+  <button onclick="listFiles()">Refresh File List</button>
+  <div id="fileList"></div>
+
+  <script>
+    const CENTRAL = "http://143.198.94.163:5000";
+
+    async function createFolder() {
+      const name = document.getElementById("folderName").value;
+      if (!name) return alert("Enter a folder name");
+      const res = await fetch(`${CENTRAL}/folder/${name}`, { method: "POST" });
+      const data = await res.json();
+      alert(data.success ? `Folder "${name}" created!` : "Failed");
+    }
+
+    async function uploadFile() {
+      const path = document.getElementById("uploadPath").value;
+      const file = document.getElementById("fileInput").files[0];
+      if (!file) return alert("Select a file");
+      const fullPath = path ? `${path}/${file.name}` : file.name;
+      const res = await fetch(`${CENTRAL}/upload/${fullPath}`, {
+        method: "POST",
+        body: file
+      });
+      const data = await res.json();
+      alert(data.success ? `File uploaded!` : "Failed");
+    }
+
+    async function syncServers() {
+      const res = await fetch(`${CENTRAL}/sync`);
+      const data = await res.json();
+      alert(data.success ? `Synced ${data.synced} files!` : "Failed");
+    }
+
+    async function listFiles() {
+      const res = await fetch(`http://139.59.110.4:4000/list`);
+      const files = await res.json();
+      const div = document.getElementById("fileList");
+      div.innerHTML = files.length === 0 ? "No files yet." : files.map(f => `
+        <div class="file-item">
+          <span>${f}</span>
+          <button onclick="deleteFile('${f}')">Delete</button>
+        </div>
+      `).join("");
+    }
+
+    async function deleteFile(path) {
+      if (!confirm(`Delete ${path}?`)) return;
+      const res = await fetch(`${CENTRAL}/delete/${path}`, { method: "DELETE" });
+      const data = await res.json();
+      alert(data.success ? "Deleted!" : "Failed");
+      listFiles();
+    }
+  </script>
+</body>
+</html>
